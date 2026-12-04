@@ -18,12 +18,17 @@ import ru.itmo.soa.booking.utils.Constants;
 public class RemoteClientsConfig {
 
     @Bean
-    public ClientHttpRequestFactory servicesRequestFactory(SslBundles ssl) {
+    public ClientHttpRequestFactory servicesRequestFactory(
+            SslBundles ssl,
+            @Value("${booking.services.ssl-bundle:}") String sslBundle
+    ) {
         ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.defaults()
-                .withSslBundle(ssl.getBundle(Constants.SERVICES_SSL_BUNDLE))
                 .withConnectTimeout(Constants.CONNECT_TIMEOUT)
                 .withReadTimeout(Constants.READ_TIMEOUT)
                 .withRedirects(Redirects.DONT_FOLLOW);
+        if (!sslBundle.isEmpty()) {
+            settings = settings.withSslBundle(ssl.getBundle(sslBundle));
+        }
         return ClientHttpRequestFactoryBuilder.jdk().build(settings);
     }
 

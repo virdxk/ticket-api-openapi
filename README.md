@@ -24,17 +24,47 @@ python3 -m http.server 8081
 
 ## Сборка и запуск
 
+### Лабораторная №3 локально
+
+Нужны JDK 17, Maven и Docker Compose. Из корня репозитория выполните:
+
+```bash
+mvn -Plab3 clean package
+docker compose -f deploy/lab3/compose.yml up -d --wait
+```
+
+API доступно через Zuul на `http://localhost:8080` по прежним путям
+`/ticket-service/tickets`, `/person-service/persons`, `/booking-service/booking/bookings`.
+Ticket и Person получают общую конфигурацию из Config Server и регистрируются в Eureka.
+Zuul передаёт их запросы через Ribbon, который получает список экземпляров из Eureka.
+Маршрут Booking идёт через HAProxy, который по очереди выбирает экземпляры на портах
+8083 и 8084. Оба используют одну PostgreSQL. Booking обращается к Ticket и Person через Zuul.
+Инфраструктурный модуль использует Spring Cloud Hoxton и Java 11 для совместимости с
+Zuul и Ribbon. Контейнеры прикладных сервисов работают на Java 17.
+
+Существующий клиент запускается с адресом локального Zuul:
+
+```bash
+cd client
+npm ci --registry=https://registry.npmjs.org --replace-registry-host=always
+VITE_API_TARGET=http://localhost:8080 npm run dev
+```
+
+Если порт занят, задайте `GATEWAY_PORT` при запуске Compose и укажите тот же порт
+в `VITE_API_TARGET`. Выбор экземпляра Booking виден в `docker compose -f deploy/lab3/compose.yml logs haproxy`.
+Для остановки из корня репозитория используйте `docker compose -f deploy/lab3/compose.yml down`.
+
 ### Сборка сервисов
 
 ```bash
 mvn clean package
 ```
 
-WAR-файлы собираются в `ticket-service/target/ticket-service.war`,
+WAR-файлы для внешнего Tomcat собираются в `ticket-service/target/ticket-service.war`,
 `person-service/target/person-service.war` и `booking-service/target/booking-service.war`.
 Библиотеки внутрь WAR не входят: `deploy/deploy.sh` копирует их через
 `dependency:copy-dependencies` в `target/lib/`, а Tomcat подхватывает их через
-`shared.loader`.
+`shared.loader`. Для запуска через `java -jar` Maven также собирает `*-boot.war`.
 
 ### Переменные окружения
 
@@ -44,7 +74,7 @@ WAR-файлы собираются в `ticket-service/target/ticket-service.war
 - `DB_USER` — имя пользователя;
 - `DB_PASSWORD` — пароль.
 
-Booking Service обращается к двум другим сервисам по HTTPS и проверяет их
+В лабораторной №2 Booking Service обращается к двум другим сервисам по HTTPS и проверяет их
 сертификаты по truststore `$HOME/soa/tls/truststore.p12` (пароль `soa-lab2-tls`).
 Связка keystore/truststore/server.crt создаётся и продлевается скриптом
 `deploy/helios.sh`; для локального запуска Booking Service её нужно положить по
@@ -52,7 +82,7 @@ Booking Service обращается к двум другим сервисам �
 `TICKET_SERVICE_URL` и `PERSON_SERVICE_URL` (по умолчанию
 `https://localhost:41390` и `https://localhost:41391`).
 
-### Локальный запуск
+### Локальный запуск лабораторной №2
 
 Сервисы собраны как WAR с Tomcat в scope `provided`, поэтому локально их
 запускают через Spring Boot-плагин Maven. Сначала один раз соберите `common`

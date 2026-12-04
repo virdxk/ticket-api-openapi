@@ -1,0 +1,126 @@
+x-cloud: &cloud
+  image: eclipse-temurin:11-jre
+  volumes:
+    - ../../cloud-infra/target/cloud-infra.jar:/app.jar:ro
+
+x-db-env: &db-env
+  DB_URL: jdbc:postgresql://db:5432/lab3
+  DB_USER: lab3
+  DB_PASSWORD: lab3
+  SPRING_PROFILES_ACTIVE: lab3
+
+x-callee-env: &callee-env
+  <<: *db-env
+  SPRING_JPA_HIBERNATE_DDL_AUTO: update
+  CONFIG_SERVER_URL: http://config:8888
+  EUREKA_URL: http://discovery:8761/eureka/
+
+x-callee-dependencies: &callee-dependencies
+  db: { condition: service_healthy }
+  config: { condition: service_healthy }
+  discovery: { condition: service_healthy }
+
+x-booking: &booking
+  image: eclipse-temurin:17-jre
+  command: [java, -jar, /app.war]
+  volumes:
+    - ../../booking-service/target/booking-service-boot.war:/app.war:ro
+  healthcheck:
+    test: [CMD-SHELL, 'wget -qO /dev/null "http://localhost:$$SERVER_PORT/booking/bookings"']
+    interval: 2s
+    timeout: 2s
+    retries: 30
+
+x-booking-env: &booking-env
+  <<: *db-env
+  GATEWAY_URL: http://gateway:8080
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: lab3
+      POSTGRES_USER: lab3
+      POSTGRES_PASSWORD: lab3
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, localhost, -U, lab3, -d, lab3]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  config:
+    <<: *cloud
+    command: [java, -jar, /app.jar, --spring.profiles.active=config]
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, http://localhost:8888/ticket-service/lab3]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  discovery:
+    <<: *cloud
+    command: [java, -jar, /app.jar, --spring.profiles.active=discovery]
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, http://localhost:8761/eureka/apps]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  gateway:
+    <<: *cloud
+    command: [java, -jar, /app.jar, --spring.profiles.active=gateway]
+    environment:
+      EUREKA_URL: http://discovery:8761/eureka/
+      BOOKING_URL: http://haproxy:8090
+    depends_on:
+      discovery: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    healthcheck:
+      test: [CMD-SHELL, "wget -qO /dev/null http://localhost:8080/ticket-service/tickets && wget -qO /dev/null http://localhost:8080/person-service/persons && wget -qO /dev/null http://localhost:8080/booking-service/booking/bookings"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  ticket:
+    image: eclipse-temurin:17-jre
+    command: [java, -jar, /app.war]
+    volumes:
+      - ../../ticket-service/target/ticket-service-boot.war:/app.war:ro
+    environment: *callee-env
+    depends_on: *callee-dependencies
+
+  person:
+    image: eclipse-temurin:17-jre
+    command: [java, -jar, /app.war]
+    volumes:
+      - ../../person-service/target/person-service-boot.war:/app.war:ro
+    environment: *callee-env
+    depends_on: *callee-dependencies
+
+  booking-a:
+    <<: *booking
+    environment:
+      <<: *booking-env
+      SERVER_PORT: 8083
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      db: { condition: service_healthy }
+
+  booking-b:
+    <<: *booking
+    environment:
+      <<: *booking-env
+      SERVER_PORT: 8084
+    depends_on:
+      booking-a: { condition: service_healthy }
+
+  haproxy:
+    image: haproxy:3.0-alpine
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+
+volumes:
+  db-data:
