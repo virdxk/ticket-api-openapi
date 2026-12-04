@@ -7,7 +7,6 @@ x-db-env: &db-env
   DB_URL: jdbc:postgresql://db:5432/lab3
   DB_USER: lab3
   DB_PASSWORD: lab3
-  SPRING_PROFILES_ACTIVE: lab3
 
 x-callee-env: &callee-env
   <<: *db-env
@@ -54,7 +53,7 @@ services:
     <<: *cloud
     command: [java, -jar, /app.jar, --spring.profiles.active=config]
     healthcheck:
-      test: [CMD, wget, -qO, /dev/null, http://localhost:8888/ticket-service/lab3]
+      test: [CMD, wget, -qO, /dev/null, http://localhost:8888/ticket-service/default]
       interval: 2s
       timeout: 2s
       retries: 30

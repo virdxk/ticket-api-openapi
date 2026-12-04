@@ -21,27 +21,8 @@
         <module>ticket-service</module>
         <module>person-service</module>
         <module>booking-service</module>
+        <module>cloud-infra</module>
     </modules>
-
-    <profiles>
-        <profile>
-            <id>lab3</id>
-            <modules>
-                <module>cloud-infra</module>
-            </modules>
-            <dependencyManagement>
-                <dependencies>
-                    <dependency>
-                        <groupId>org.springframework.cloud</groupId>
-                        <artifactId>spring-cloud-dependencies</artifactId>
-                        <version>2025.0.3</version>
-                        <type>pom</type>
-                        <scope>import</scope>
-                    </dependency>
-                </dependencies>
-            </dependencyManagement>
-        </profile>
-    </profiles>
 
     <properties>
         <java.version>17</java.version>
@@ -60,6 +41,13 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>2025.0.3</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>ru.itmo.soa</groupId>
                 <artifactId>common</artifactId>

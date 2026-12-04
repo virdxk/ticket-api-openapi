@@ -29,10 +29,11 @@ python3 -m http.server 8081
 Нужны JDK 17, Maven и Docker Compose. Из корня репозитория выполните:
 
 ```bash
-mvn -Plab3 clean package
+mvn clean package
 docker compose -f deploy/lab3/compose.yml up -d --wait
 ```
 
+Compose запускает `*-boot.war` прикладных сервисов и `cloud-infra.jar`, собранные Maven.
 API доступно через Zuul на `http://localhost:8080` по прежним путям
 `/ticket-service/tickets`, `/person-service/persons`, `/booking-service/booking/bookings`.
 Ticket и Person получают общую конфигурацию из Config Server и регистрируются в Eureka.
@@ -54,18 +55,6 @@ VITE_API_TARGET=http://localhost:8080 npm run dev
 в `VITE_API_TARGET`. Выбор экземпляра Booking виден в `docker compose -f deploy/lab3/compose.yml logs haproxy`.
 Для остановки из корня репозитория используйте `docker compose -f deploy/lab3/compose.yml down`.
 
-### Сборка сервисов
-
-```bash
-mvn clean package
-```
-
-WAR-файлы для внешнего Tomcat собираются в `ticket-service/target/ticket-service.war`,
-`person-service/target/person-service.war` и `booking-service/target/booking-service.war`.
-Библиотеки внутрь WAR не входят: `deploy/deploy.sh` копирует их через
-`dependency:copy-dependencies` в `target/lib/`, а Tomcat подхватывает их через
-`shared.loader`. Для запуска через `java -jar` Maven также собирает `*-boot.war`.
-
 ### Переменные окружения
 
 Все три сервиса читают подключение к PostgreSQL из окружения:
@@ -74,42 +63,9 @@ WAR-файлы для внешнего Tomcat собираются в `ticket-se
 - `DB_USER` — имя пользователя;
 - `DB_PASSWORD` — пароль.
 
-В лабораторной №2 Booking Service обращается к двум другим сервисам по HTTPS и проверяет их
-сертификаты по truststore `$HOME/soa/tls/truststore.p12` (пароль `soa-lab2-tls`).
-Связка keystore/truststore/server.crt создаётся и продлевается скриптом
-`deploy/helios.sh`; для локального запуска Booking Service её нужно положить по
-тому же пути. Адреса соседних сервисов можно переопределить переменными
-`TICKET_SERVICE_URL` и `PERSON_SERVICE_URL` (по умолчанию
-`https://localhost:41390` и `https://localhost:41391`).
-
-### Локальный запуск лабораторной №2
-
-Сервисы собраны как WAR с Tomcat в scope `provided`, поэтому локально их
-запускают через Spring Boot-плагин Maven. Сначала один раз соберите `common`
-в локальный репозиторий, затем поднимайте каждый сервис:
-
-```bash
-mvn clean install -DskipTests
-DB_URL=... DB_USER=... DB_PASSWORD=... mvn -pl ticket-service spring-boot:run
-```
-
-Аналогично для `person-service` и `booking-service`. При одновременном запуске
-нескольких сервисов задайте каждому свой порт через `SERVER_PORT`.
-
-### Деплой на helios
-
-```bash
-sh deploy/deploy.sh
-```
-
-Скрипт собирает сервисы и клиент (при наличии `client/package-lock.json` —
-через `npm ci`; клиент собирается с `VITE_API_BASE`, по умолчанию
-`https://se.ifmo.ru/~s412939`), копирует артефакты на helios и запускает там
-`deploy/helios.sh`. Он останавливает прежние инстансы Tomcat (с ограничением по
-времени), ставит новые версии рядом и переключается на них, сохраняя каталог
-прежнего инстанса с меткой времени и логи, после чего до минуты ждёт ответа
-каждого сервиса по HTTP; при неудаче печатает хвост лога и завершается с
-ошибкой.
+Ticket и Person получают адрес Config Server из `CONFIG_SERVER_URL`.
+Booking получает адрес Zuul из `GATEWAY_URL`.
+Инструкции для лабораторной №2 и её развёртывания на helios описаны в ветке `main`.
 
 ### Клиент
 
