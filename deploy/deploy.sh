@@ -4,9 +4,9 @@ cd "$(dirname "$0")/.."
 H=s412939@helios.cs.ifmo.ru
 
 mvn clean package -DskipTests
-export VITE_API_BASE="${VITE_API_BASE:-https://se.ifmo.ru/~s412939}"
+export VITE_API_BASE=${VITE_API_BASE:-https://se.ifmo.ru/~s412939}
 if [ -f client/package-lock.json ]; then
-    (cd client && npm ci --registry=https://registry.npmjs.org && npm run build)
+    (cd client && npm ci && npm run build)
 else
     (cd client && npm install && npm run build)
 fi
