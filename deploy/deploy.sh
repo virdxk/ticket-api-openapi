@@ -11,7 +11,7 @@ else
     (cd client && npm install && npm run build)
 fi
 
-release=$(ssh -p 2222 "$H" 'umask 077; mkdir -p soa/lab3/releases && mktemp -d soa/lab3/releases/release.XXXXXXXX')
+release=$(ssh -p 2222 $H 'umask 077; mkdir -p soa/lab3/releases && mktemp -d soa/lab3/releases/release.XXXXXXXX')
 case ${release#soa/lab3/releases/release.} in "$release"|''|*[!A-Za-z0-9]*)
     echo "Unexpected release path: $release" >&2
     exit 1
@@ -22,6 +22,6 @@ rsync -az -e 'ssh -p 2222' \
     person-service/target/person-service-boot.war \
     booking-service/target/booking-service-boot.war \
     deploy/helios.sh deploy/haproxy.cfg deploy/proxy/index.php deploy/proxy/.htaccess \
-    "$H:$release/"
-rsync -az -e 'ssh -p 2222' client/dist/ "$H:$release/client/"
-ssh -p 2222 "$H" "sh '$release/helios.sh'"
+    $H:$release/
+rsync -az -e 'ssh -p 2222' client/dist/ $H:$release/client/
+ssh -p 2222 $H sh $release/helios.sh

@@ -92,14 +92,14 @@ stop_pid() {
     case $1 in ''|*[!0-9]*|0|1) return 1 ;; esac
     kill -TERM "$1" 2>/dev/null || return 0
     attempts=0
-    while [ "$attempts" -lt 15 ]; do
-        kill -0 "$1" 2>/dev/null || return 0
+    while kill -0 "$1" 2>/dev/null; do
+        if [ "$attempts" -ge 15 ]; then
+            echo "lab3: PID $1 did not stop in 30 seconds" >&2
+            return 1
+        fi
         sleep 2
         attempts=$((attempts + 1))
     done
-    kill -0 "$1" 2>/dev/null || return 0
-    echo "lab3: PID $1 did not stop in 30 seconds" >&2
-    return 1
 }
 
 stop_stack() {
@@ -117,23 +117,37 @@ stop_stack() {
 
 start_job() {
     job=$1
-    shift
-    daemon -f -t "soa-lab3-$job" -P "$state/run/$job.pid" -o "$logs/$job.log" "$@"
+    health_url=$2
+    shift 2
+    daemon -f -t "soa-lab3-$job" -P "$state/run/$job.pid" -o "$logs/$job.log" "$@" &&
+        wait_ready "$job" "$health_url"
 }
 
 start_java() {
     job=$1
     java=$2
     port=$3
-    shift 3
-    start_job "$job" "$java" -Xms32m -Xmx128m -Xss512k -XX:+UseSerialGC \
+    scheme=$4
+    endpoint=$5
+    shift 5
+    if [ "$scheme" = https ]; then
+        set -- "$@" --server.ssl.enabled=true "--server.ssl.key-store=file:$tls/keystore.p12" \
+            --server.ssl.key-store-type=PKCS12 "--server.ssl.key-store-password=$TLS_STORE_PASSWORD"
+    fi
+    start_job "$job" "$scheme://127.0.0.1:$port$endpoint" "$java" -Xms32m -Xmx128m -Xss512k -XX:+UseSerialGC \
         -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 "$@" \
         --server.address=127.0.0.1 "--server.port=$port" --server.tomcat.threads.max=20
 }
 
-start_tls_java() {
-    start_java "$@" --server.ssl.enabled=true "--server.ssl.key-store=file:$tls/keystore.p12" \
-        --server.ssl.key-store-type=PKCS12 "--server.ssl.key-store-password=$TLS_STORE_PASSWORD"
+start_callee() {
+    start_java "$1" "$java_app" "$2" https "$3?page=1&size=1" -jar "$build/$1-service-boot.war" \
+        --eureka.instance.ip-address=127.0.0.1 "--eureka.instance.secure-port=$2" \
+        --eureka.instance.secure-port-enabled=true --eureka.instance.non-secure-port-enabled=false
+}
+
+start_booking() {
+    start_java "$1" "$java_app" "$2" https '/booking/bookings?page=1&size=1' \
+        -jar "$build/booking-service-boot.war" --server.tomcat.max-keep-alive-requests=1
 }
 
 wait_ready() {
@@ -144,24 +158,20 @@ wait_ready() {
         *) set -- ;;
     esac
     tries=0
-    while [ "$tries" -lt 45 ]; do
-        if curl --noproxy '*' -fsS --max-time 2 "$@" "$url" >/dev/null 2>&1; then
-            case $url in
-                https://*)
-                    if curl --noproxy '*' -fsS --max-time 2 "http://${url#https://}" >/dev/null 2>&1; then
-                        echo "lab3: $name accepts unencrypted requests at $url" >&2
-                        return 1
-                    fi
-                    ;;
-            esac
-            return 0
-        fi
+    until curl --noproxy '*' -fsS --max-time 2 "$@" "$url" >/dev/null 2>&1; do
         tries=$((tries + 1))
+        if [ "$tries" -ge 45 ]; then
+            echo "lab3: $name did not answer at $url" >&2
+            tail -n 25 "$logs/$name.log" >&2 || true
+            return 1
+        fi
         sleep 2
     done
-    echo "lab3: $name did not answer at $url" >&2
-    tail -n 25 "$logs/$name.log" >&2 || true
-    return 1
+    if [ "$url" != "${url#https://}" ] &&
+        curl --noproxy '*' -fsS --max-time 2 "http://${url#https://}" >/dev/null 2>&1; then
+        echo "lab3: $name accepts unencrypted requests at $url" >&2
+        return 1
+    fi
 }
 
 start_stack() {
@@ -173,31 +183,17 @@ start_stack() {
     export TLS_CERT SERVICES_TRUSTSTORE
     mkdir -p "$logs" || return 1
     cloud=$build/cloud-infra.jar
-    start_java config "$java11" 41395 -jar "$cloud" --spring.profiles.active=config &&
-    wait_ready config "$CONFIG_SERVER_URL/ticket-service/default" &&
-    start_java discovery "$java11" 41396 -jar "$cloud" --spring.profiles.active=discovery &&
-    wait_ready discovery "${EUREKA_URL}apps" &&
-    start_tls_java ticket "$java_app" 41390 -jar "$build/ticket-service-boot.war" \
-        --eureka.instance.ip-address=127.0.0.1 --eureka.instance.secure-port=41390 \
-        --eureka.instance.secure-port-enabled=true --eureka.instance.non-secure-port-enabled=false &&
-    wait_ready ticket 'https://127.0.0.1:41390/tickets?page=1&size=1' &&
-    start_tls_java person "$java_app" 41391 -jar "$build/person-service-boot.war" \
-        --eureka.instance.ip-address=127.0.0.1 --eureka.instance.secure-port=41391 \
-        --eureka.instance.secure-port-enabled=true --eureka.instance.non-secure-port-enabled=false &&
-    wait_ready person 'https://127.0.0.1:41391/persons?page=1&size=1' &&
-    start_tls_java booking-a "$java_app" 41392 -jar "$build/booking-service-boot.war" \
-        --server.tomcat.max-keep-alive-requests=1 &&
-    wait_ready booking-a 'https://127.0.0.1:41392/booking/bookings?page=1&size=1' &&
-    start_tls_java booking-b "$java_app" 41397 -jar "$build/booking-service-boot.war" \
-        --server.tomcat.max-keep-alive-requests=1 &&
-    wait_ready booking-b 'https://127.0.0.1:41397/booking/bookings?page=1&size=1' &&
-    start_job haproxy "$haproxy" -db -f "$build/haproxy.cfg" &&
-    wait_ready haproxy "$BOOKING_URL/booking/bookings?page=1&size=1" &&
-    start_tls_java gateway "$java11" 41393 \
+    start_java config "$java11" 41395 http /ticket-service/default -jar "$cloud" --spring.profiles.active=config &&
+    start_java discovery "$java11" 41396 http /eureka/apps -jar "$cloud" --spring.profiles.active=discovery &&
+    start_callee ticket 41390 /tickets &&
+    start_callee person 41391 /persons &&
+    start_booking booking-a 41392 &&
+    start_booking booking-b 41397 &&
+    start_job haproxy "$BOOKING_URL/booking/bookings?page=1&size=1" "$haproxy" -db -f "$build/haproxy.cfg" &&
+    start_java gateway "$java11" 41393 https '/ticket-service/tickets?page=1&size=1' \
         "-Djavax.net.ssl.trustStore=$tls/truststore.p12" -Djavax.net.ssl.trustStoreType=PKCS12 \
         "-Djavax.net.ssl.trustStorePassword=$TLS_STORE_PASSWORD" \
         -jar "$cloud" --spring.profiles.active=gateway &&
-    wait_ready gateway "$GATEWAY_URL/ticket-service/tickets?page=1&size=1" &&
     wait_ready gateway "$GATEWAY_URL/person-service/persons?page=1&size=1" &&
     wait_ready gateway "$GATEWAY_URL/booking-service/booking/bookings?page=1&size=1"
 }
@@ -247,10 +243,7 @@ for file in keystore.p12 truststore.p12 server.crt; do
 done
 TLS_CERT="$release/tls/server.crt" "$haproxy" -c -f "$release/haproxy.cfg"
 if [ -f "$state/current" ]; then previous=$(cat "$state/current"); fi
-for service in ticket person booking; do
-    pids=$(pgrep -u "$DB_USER" -f "catalina.base=$HOME/soa/tomcat-$service " || true)
-    if [ -n "$pids" ]; then legacy="$legacy $pids"; fi
-done
+legacy=$(pgrep -u "$DB_USER" -f "catalina.base=$HOME/soa/tomcat-(ticket|person|booking) " || true)
 listeners=$(sockstat -46l -P tcp -p 41390-41397) || fail "Cannot check port availability"
 foreign=$(printf '%s\n' "$listeners" | awk -v user="$DB_USER" 'NR > 1 && $1 != user')
 [ -z "$foreign" ] || fail "Ports 41390–41397 are busy under another account"
