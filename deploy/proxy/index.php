@@ -1,7 +1,6 @@
 <?php
-$ports = ['ticket-service' => 41390, 'person-service' => 41391, 'booking-service' => 41392];
 $public = dirname($_SERVER['SCRIPT_NAME']);
-$service = 'https://localhost:' . $ports[basename(__DIR__)];
+$service = 'https://127.0.0.1:41393/' . basename(__DIR__);
 $path = substr($_SERVER['REQUEST_URI'], strlen($public));
 
 $headers = [];
@@ -17,13 +16,18 @@ $context = stream_context_create([
         'header' => implode("\r\n", $headers),
         'content' => file_get_contents('php://input'),
         'ignore_errors' => true,
+        'follow_location' => 0,
         'timeout' => 20,
     ],
-    'ssl' => ['cafile' => __DIR__ . '/server.crt', 'peer_name' => 'localhost'],
+    'ssl' => [
+        'cafile' => __DIR__ . '/server.crt',
+        'verify_peer' => true,
+        'verify_peer_name' => true,
+    ],
 ]);
 
 $target = $service . $path;
-$body = file_get_contents($target, false, $context);
+$body = @file_get_contents($target, false, $context);
 if ($body === false) {
     $last = error_get_last();
     error_log('proxy: ' . $_SERVER['REQUEST_METHOD'] . ' ' . $target . ' failed: ' . ($last['message'] ?? 'transport error'));
@@ -42,7 +46,10 @@ foreach ($http_response_header as $line) {
     } elseif (preg_match('#^Content-Type:\s*(.*)$#i', $line, $m)) {
         $contentType = trim($m[1]);
     } elseif (preg_match('#^Location:\s*(.*)$#i', $line, $m)) {
-        $location = str_replace($service, 'https://' . $_SERVER['HTTP_HOST'] . $public, trim($m[1]));
+        $location = trim($m[1]);
+        if ($location === $service || strpos($location, $service . '/') === 0) {
+            $location = 'https://' . $_SERVER['HTTP_HOST'] . $public . substr($location, strlen($service));
+        }
     }
 }
 http_response_code($status);
@@ -50,6 +57,6 @@ if ($contentType !== null) {
     header('Content-Type: ' . $contentType);
 }
 if ($location !== null) {
-    header('Location: ' . $location);
+    header('Location: ' . $location, true, $status);
 }
 echo $body;

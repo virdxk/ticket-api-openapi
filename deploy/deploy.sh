@@ -1,20 +1,28 @@
 #!/bin/sh
-set -e
+set -eu
 cd "$(dirname "$0")/.."
-H=s412939@helios.cs.ifmo.ru
 
-mvn clean package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory="$PWD/target/lib" -DskipTests
-export VITE_API_BASE=${VITE_API_BASE:-https://se.ifmo.ru/~s412939}
-if [ -f client/package-lock.json ]; then
-    (cd client && npm ci && npm run build)
-else
-    (cd client && npm install && npm run build)
-fi
+account=${HELIOS_USER:-s412939}
+host=$account@${HELIOS_HOST:-helios.cs.ifmo.ru}
+port=${HELIOS_SSH_PORT:-2222}
+case $port in ''|*[!0-9]*) echo "Invalid SSH port: $port" >&2; exit 1 ;; esac
 
-rsync -az --delete -e 'ssh -p 2222' target/lib/ $H:soa/lib/
-rsync -az -e 'ssh -p 2222' */target/*-service.war deploy/helios.sh deploy/tomcat $H:soa/dist/
-rsync -az --delete -e 'ssh -p 2222' client/dist/ $H:public_html/lab2/
-for s in ticket-service person-service booking-service; do
-    rsync -az -e 'ssh -p 2222' deploy/proxy/ $H:public_html/$s/
-done
-ssh -p 2222 $H sh soa/dist/helios.sh
+mvn clean package
+export VITE_API_BASE="${VITE_API_BASE:-https://se.ifmo.ru/~$account}"
+(cd client && npm ci --registry=https://registry.npmjs.org --replace-registry-host=always && npm run build)
+
+release=$(ssh -p "$port" "$host" 'umask 077; mkdir -p soa/lab3/releases && mktemp -d soa/lab3/releases/release.XXXXXXXX')
+case $release in soa/lab3/releases/release.*) ;; *) echo "Unexpected release path: $release" >&2; exit 1 ;; esac
+case ${release#soa/lab3/releases/release.} in ''|*[!A-Za-z0-9]*)
+    echo "Unexpected release name: $release" >&2
+    exit 1
+esac
+rsync -az -e "ssh -p $port" \
+    cloud-infra/target/cloud-infra.jar \
+    ticket-service/target/ticket-service-boot.war \
+    person-service/target/person-service-boot.war \
+    booking-service/target/booking-service-boot.war \
+    deploy/helios.sh deploy/haproxy.cfg deploy/proxy/index.php deploy/proxy/.htaccess \
+    "$host:$release/"
+rsync -az -e "ssh -p $port" client/dist/ "$host:$release/client/"
+ssh -p "$port" "$host" "sh '$release/helios.sh'"

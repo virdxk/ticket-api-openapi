@@ -35,6 +35,7 @@ eureka:
     service-url:
       defaultZone: ${EUREKA_URL}
 ribbon:
+  IsSecure: true
   ServerListRefreshInterval: 5000
   ReadTimeout: 20000
 zuul:
