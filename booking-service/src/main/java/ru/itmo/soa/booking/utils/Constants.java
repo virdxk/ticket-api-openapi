@@ -16,6 +16,7 @@ public final class Constants {
     public static final String PERSON_SERVICE = "Person Service";
     public static final String TICKET_SERVICE_URL = "${ticket-service.url}";
     public static final String PERSON_SERVICE_URL = "${person-service.url}";
+    public static final String SERVICES_SSL_BUNDLE = "services";
     public static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     public static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
 }
