@@ -21,7 +21,7 @@ rsync -az -e 'ssh -p 2222' \
     ticket-service/target/ticket-service-boot.war \
     person-service/target/person-service-boot.war \
     booking-service/target/booking-service-boot.war \
-    deploy/helios.sh deploy/haproxy.cfg deploy/proxy/index.php deploy/proxy/.htaccess \
+    deploy/helios-new.sh deploy/haproxy.cfg deploy/proxy/index.php deploy/proxy/.htaccess \
     $H:$release/
 rsync -az -e 'ssh -p 2222' client/dist/ $H:$release/client/
-ssh -p 2222 $H sh $release/helios.sh
+ssh -p 2222 $H sh $release/helios-new.sh
