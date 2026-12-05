@@ -15,19 +15,19 @@ public class CloudInfraApplication {
         SpringApplication.run(CloudInfraApplication.class, args);
     }
 
-    @Configuration(proxyBeanMethods = false)
+    @Configuration
     @Profile("config")
     @EnableConfigServer
     static class ConfigServer {
     }
 
-    @Configuration(proxyBeanMethods = false)
+    @Configuration
     @Profile("discovery")
     @EnableEurekaServer
     static class DiscoveryServer {
     }
 
-    @Configuration(proxyBeanMethods = false)
+    @Configuration
     @Profile("gateway")
     @EnableZuulProxy
     static class Gateway {
