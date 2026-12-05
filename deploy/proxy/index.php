@@ -42,6 +42,8 @@ foreach ($http_response_header as $line) {
         $contentType = trim($m[1]);
     } elseif (preg_match('#^Location:\s*(.*)$#i', $line, $m)) {
         $location = str_replace($service, 'https://' . $_SERVER['HTTP_HOST'] . $public, trim($m[1]));
+    } elseif (basename(__DIR__) === 'stats' && stripos($line, 'Refresh:') === 0) {
+        header($line);
     }
 }
 http_response_code($status);

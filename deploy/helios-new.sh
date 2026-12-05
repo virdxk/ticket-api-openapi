@@ -115,11 +115,11 @@ start_https gateway "$java11" 41393 "-Djavax.net.ssl.trustStore=$tls/truststore.
     --management.endpoints.web.exposure.include=health,info,loggers
 
 umask 022
-for service in ticket-service person-service booking-service; do
+for service in ticket-service person-service booking-service stats; do
     mkdir -p "$public/$service"
     install -m 644 "$release/index.php" "$release/.htaccess" "$TLS_CERT" "$public/$service/"
 done
-install -m 644 "$release/haproxy-stats.php" "$public/"
+rm -f "$release/haproxy-stats.php" "$public/haproxy-stats.php"
 mkdir -p "$public/lab3"
 rsync -rp --chmod=D755,F644 "$release/client/" "$public/lab3/"
 echo "lab3: https://se.ifmo.ru/~$DB_USER/lab3/; logs: $logs"

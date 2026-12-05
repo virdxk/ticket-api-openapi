@@ -19,7 +19,6 @@ rsync -az -e 'ssh -p 2222' \
     person-service/target/person-service-boot.war \
     booking-service/target/booking-service-boot.war \
     deploy/helios-new.sh deploy/haproxy.cfg deploy/proxy/index.php deploy/proxy/.htaccess \
-    deploy/proxy/haproxy-stats.php \
     $H:$dist/
 rsync -az -e 'ssh -p 2222' client/dist/ $H:$dist/client/
 ssh -p 2222 $H sh $dist/helios-new.sh

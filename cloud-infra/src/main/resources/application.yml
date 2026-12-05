@@ -53,3 +53,7 @@ zuul:
     booking-service:
       path: /booking-service/**
       url: ${BOOKING_URL}
+    stats:
+      path: /stats/**
+      url: http://127.0.0.1:41398
+      stripPrefix: false
