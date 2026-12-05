@@ -1,7 +1,6 @@
 <?php
-$ports = ['ticket-service' => 41390, 'person-service' => 41391, 'booking-service' => 41392];
 $public = dirname($_SERVER['SCRIPT_NAME']);
-$service = 'https://localhost:' . $ports[basename(__DIR__)];
+$service = 'https://127.0.0.1:41393/' . basename(__DIR__);
 $path = substr($_SERVER['REQUEST_URI'], strlen($public));
 
 $headers = [];
@@ -43,6 +42,8 @@ foreach ($http_response_header as $line) {
         $contentType = trim($m[1]);
     } elseif (preg_match('#^Location:\s*(.*)$#i', $line, $m)) {
         $location = str_replace($service, 'https://' . $_SERVER['HTTP_HOST'] . $public, trim($m[1]));
+    } elseif (basename(__DIR__) === 'stats' && stripos($line, 'Refresh:') === 0) {
+        header($line);
     }
 }
 http_response_code($status);

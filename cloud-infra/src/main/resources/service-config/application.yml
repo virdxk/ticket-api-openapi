@@ -1,0 +1,9 @@
+server:
+  forward-headers-strategy: framework
+eureka:
+  client:
+    fetch-registry: false
+    service-url:
+      defaultZone: ${EUREKA_URL}
+  instance:
+    prefer-ip-address: true

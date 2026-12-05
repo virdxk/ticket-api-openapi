@@ -1,0 +1,59 @@
+eureka:
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+
+---
+spring:
+  profiles: config
+  profiles.include: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/service-config/
+
+---
+spring:
+  profiles: discovery
+eureka:
+  instance:
+    hostname: 127.0.0.1
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL}
+  server:
+    use-read-only-response-cache: false
+
+---
+spring:
+  profiles: gateway
+eureka:
+  client:
+    fetch-registry: true
+    registry-fetch-interval-seconds: 5
+    service-url:
+      defaultZone: ${EUREKA_URL}
+ribbon:
+  IsSecure: true
+  ServerListRefreshInterval: 5000
+  ReadTimeout: 20000
+zuul:
+  ignored-services: '*'
+  force-original-query-string-encoding: true
+  host:
+    socket-timeout-millis: 20000
+  routes:
+    ticket-service:
+      path: /ticket-service/**
+      serviceId: ticket-service
+    person-service:
+      path: /person-service/**
+      serviceId: person-service
+    booking-service:
+      path: /booking-service/**
+      url: ${BOOKING_URL}
+    stats:
+      path: /stats/**
+      url: http://127.0.0.1:41398
+      stripPrefix: false
