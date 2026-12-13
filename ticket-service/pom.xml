@@ -24,6 +24,10 @@
         </dependency>
         <dependency>
             <groupId>ru.itmo.soa</groupId>
+            <artifactId>common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ru.itmo.soa</groupId>
             <artifactId>soap-support</artifactId>
             <version>${project.version}</version>
         </dependency>
