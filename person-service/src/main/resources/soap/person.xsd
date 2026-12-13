@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:soa:lab4:person"
+           targetNamespace="urn:soa:lab4:person" elementFormDefault="qualified">
+  <xs:complexType name="Resource"><xs:all>
+    <xs:element name="id" type="xs:long"/>
+    <xs:element name="firstName" type="xs:string"/>
+    <xs:element name="lastName" type="xs:string"/>
+    <xs:element name="birthday" type="xs:date"/>
+  </xs:all></xs:complexType>
+  <xs:complexType name="CreateBody"><xs:all>
+    <xs:element name="firstName" type="xs:string"/>
+    <xs:element name="lastName" type="xs:string"/>
+    <xs:element name="birthday" type="xs:date"/>
+  </xs:all></xs:complexType>
+  <xs:complexType name="UpdateBody"><xs:all>
+    <xs:element name="firstName" type="xs:string" minOccurs="0"/>
+    <xs:element name="lastName" type="xs:string" minOccurs="0"/>
+    <xs:element name="birthday" type="xs:date" minOccurs="0"/>
+  </xs:all></xs:complexType>
+  <xs:complexType name="PageItems"><xs:sequence>
+    <xs:element name="item" type="tns:Resource" minOccurs="0" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType>
+  <xs:complexType name="Page"><xs:all>
+    <xs:element name="items" type="tns:PageItems"/>
+    <xs:element name="page" type="xs:int"/>
+    <xs:element name="size" type="xs:int"/>
+    <xs:element name="totalElements" type="xs:long"/>
+    <xs:element name="totalPages" type="xs:int"/>
+  </xs:all></xs:complexType>
+  <xs:element name="CreateRequest"><xs:complexType><xs:sequence>
+    <xs:choice>
+      <xs:element name="body" type="tns:CreateBody"/>
+      <xs:element name="restBody" type="xs:base64Binary"/>
+    </xs:choice>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="CreateResponse"><xs:complexType><xs:sequence>
+    <xs:element name="data" type="tns:Resource"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="GetRequest"><xs:complexType><xs:sequence>
+    <xs:element name="personId" type="xs:long"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="GetResponse"><xs:complexType><xs:sequence>
+    <xs:element name="data" type="tns:Resource"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="ListRequest"><xs:complexType><xs:sequence>
+    <xs:element name="page" type="xs:int" minOccurs="0"/>
+    <xs:element name="size" type="xs:int" minOccurs="0"/>
+    <xs:element name="sort" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+    <xs:element name="filter" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="ListResponse"><xs:complexType><xs:sequence>
+    <xs:element name="data" type="tns:Page"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="UpdateRequest"><xs:complexType><xs:sequence>
+    <xs:element name="personId" type="xs:long"/>
+    <xs:choice>
+      <xs:element name="body" type="tns:UpdateBody"/>
+      <xs:element name="restBody" type="xs:base64Binary"/>
+    </xs:choice>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="UpdateResponse"><xs:complexType><xs:sequence>
+    <xs:element name="data" type="tns:Resource"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="DeleteRequest"><xs:complexType><xs:sequence>
+    <xs:element name="personId" type="xs:long"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="DeleteResponse"><xs:complexType/></xs:element>
+</xs:schema>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:tls="http://www.mulesoft.org/schema/mule/tls"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/tls http://www.mulesoft.org/schema/mule/tls/current/mule-tls.xsd">
+    <http:listener-config name="rest">
+        <http:listener-connection host="127.0.0.1" port="${lab4.mule.port}"/>
+    </http:listener-config>
+    <http:request-config name="gateway">
+        <http:request-connection host="127.0.0.1" port="41405" protocol="HTTPS">
+            <tls:context>
+                <tls:trust-store path="${lab4.truststore}" password="${lab4.tls.password}" type="pkcs12"/>
+            </tls:context>
+        </http:request-connection>
+    </http:request-config>
+
+    <flow name="rest-to-soap">
+        <http:listener config-ref="rest" path="/*" outputMimeType="application/octet-stream">
+            <http:response statusCode="#[vars.result.status]">
+                <http:headers>#[vars.result.headers default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="502">
+                <http:body>#[output application/json --- {message: "SOAP-сервис недоступен", time: now(), details: []}]</http:body>
+            </http:error-response>
+        </http:listener>
+        <set-variable variableName="rest" value="#[attributes]"/>
+        <set-variable variableName="route" value="#[import route from Bridge&#10;--- route(vars.rest)]"/>
+        <choice>
+            <when expression="#[vars.route.operation != null]">
+                <set-payload value="#[import soapRequest from Bridge&#10;output application/xml&#10;--- soapRequest(vars.route, vars.rest, payload)]"
+                             mimeType="text/xml"/>
+                <http:request config-ref="gateway" method="POST" path="#['/soap/' ++ vars.route.service ++ '/services']"
+                              outputMimeType="application/octet-stream">
+                    <http:headers>#[{'SOAPAction': '""'}]</http:headers>
+                    <http:response-validator>
+                        <http:success-status-code-validator values="200,500"/>
+                    </http:response-validator>
+                </http:request>
+                <set-variable variableName="result" value="#[import restResponse from Bridge&#10;--- restResponse(vars.route, vars.rest, payload)]"/>
+            </when>
+            <otherwise>
+                <set-variable variableName="result"
+                              value='#[{status: vars.route.status, body: {message: "Некорректный запрос", time: now(), details: []}}]'/>
+            </otherwise>
+        </choice>
+        <set-payload value="#[if (vars.result.status == 204) null else write(vars.result.body, 'application/json')]"
+                     mimeType="application/json"/>
+    </flow>
+</mule>

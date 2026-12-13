@@ -27,7 +27,7 @@ eureka:
 
 ---
 spring:
-  profiles: gateway
+  profiles: gateway,soap-gateway
 eureka:
   client:
     fetch-registry: true
@@ -43,13 +43,20 @@ zuul:
   force-original-query-string-encoding: true
   host:
     socket-timeout-millis: 20000
+
+---
+spring:
+  profiles: gateway
+zuul:
   routes:
     ticket-service:
       path: /ticket-service/**
-      serviceId: ticket-service
+      url: ${MULE_URL}
+      stripPrefix: false
     person-service:
       path: /person-service/**
-      serviceId: person-service
+      url: ${MULE_URL}
+      stripPrefix: false
     booking-service:
       path: /booking-service/**
       url: ${BOOKING_URL}
@@ -57,3 +64,15 @@ zuul:
       path: /stats/**
       url: http://127.0.0.1:41398
       stripPrefix: false
+
+---
+spring:
+  profiles: soap-gateway
+zuul:
+  routes:
+    ticket-soap:
+      path: /soap/ticket/**
+      serviceId: ticket-service
+    person-soap:
+      path: /soap/person/**
+      serviceId: person-service

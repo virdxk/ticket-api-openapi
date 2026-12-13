@@ -3,12 +3,14 @@ set -e
 umask 077
 
 release=$(cd "$(dirname "$0")" && pwd)
-run=$HOME/soa/lab3/run
+run=$release/run
 logs=$release/logs
 tls=$release/tls
 public=$HOME/public_html
 java11=${LAB3_JAVA11:-/usr/local/openjdk11/bin/java}
 java_app=${LAB3_JAVA:-/usr/local/openjdk21/bin/java}
+java_mule=${LAB4_MULE_JAVA:-/usr/local/openjdk17/bin/java}
+mule_home=${LAB4_MULE_HOME:-$release/mule-standalone-4.9.0}
 haproxy=${LAB3_HAPROXY:-/usr/local/sbin/haproxy}
 consul=${LAB3_CONSUL:-consul}
 keytool=${java11%/*}/keytool
@@ -41,6 +43,7 @@ export CONFIG_SERVER_URL=http://127.0.0.1:41395
 export EUREKA_URL=http://127.0.0.1:41396/eureka/
 export GATEWAY_URL=https://127.0.0.1:41393
 export BOOKING_URL=https://127.0.0.1:41394
+export MULE_URL=http://127.0.0.1:41404
 export CONSUL_HTTP_PORT=${LAB3_CONSUL_HTTP_PORT:-41400}
 export CONSUL_DNS_PORT=${LAB3_CONSUL_DNS_PORT:-41401}
 export TLS_STORE_PASSWORD=soa-lab3-tls
@@ -59,6 +62,11 @@ if [ ! -f "$tls/truststore.p12" ]; then
     "$keytool" -J-Xmx64m -importcert -noprompt -alias soa -file "$TLS_CERT" \
         -keystore "$tls/truststore.p12" -storetype PKCS12 -storepass "$TLS_STORE_PASSWORD"
 fi
+
+if [ ! -d "$mule_home/lib/boot" ]; then
+    sh "$release/install-mule.sh" "$mule_home"
+fi
+install -m 600 "$release/mule-bridge-1.0.0-mule-application.jar" "$mule_home/apps/"
 
 start() {
     name=$1
@@ -109,10 +117,24 @@ start_https booking-a "$java_app" 41392 -jar "$release/booking-service-boot.war"
 start_https booking-b "$java_app" 41397 -jar "$release/booking-service-boot.war" \
     --server.tomcat.max-keep-alive-requests=1
 start haproxy "$haproxy" -db -f "$release/haproxy.cfg"
-start_https gateway "$java11" 41393 "-Djavax.net.ssl.trustStore=$tls/truststore.p12" \
-    -Djavax.net.ssl.trustStoreType=PKCS12 "-Djavax.net.ssl.trustStorePassword=$TLS_STORE_PASSWORD" \
-    -jar "$cloud" --spring.profiles.active=gateway \
-    --management.endpoints.web.exposure.include=health,info,loggers
+start_gateway() {
+    start_https "$1" "$java11" "$2" "-Djavax.net.ssl.trustStore=$tls/truststore.p12" \
+        -Djavax.net.ssl.trustStoreType=PKCS12 "-Djavax.net.ssl.trustStorePassword=$TLS_STORE_PASSWORD" \
+        -jar "$cloud" "--spring.profiles.active=$1" \
+        --management.endpoints.web.exposure.include=health,info,loggers
+}
+start_gateway gateway 41393
+start_gateway soap-gateway 41405
+
+start mule "$java_mule" -Xms64m -Xmx384m -XX:ActiveProcessorCount=2 "-Dmule.home=$mule_home" "-Dmule.base=$mule_home" \
+    -Dmule.bootstrap.container.wrapper.class=org.mule.runtime.module.boot.internal.MuleContainerBasicWrapper \
+    -Dlab4.mule.port=41404 "-Dlab4.truststore=$tls/truststore.p12" "-Dlab4.tls.password=$TLS_STORE_PASSWORD" \
+    --module-path "$mule_home/lib/boot" --add-modules java.se,org.mule.runtime.jpms.utils,com.fasterxml.jackson.core \
+    --add-opens java.base/java.lang=org.mule.runtime.jpms.utils \
+    --add-opens java.base/java.lang.reflect=org.mule.runtime.jpms.utils \
+    --add-opens java.base/java.lang.invoke=org.mule.runtime.jpms.utils \
+    --add-opens java.sql/java.sql=org.mule.runtime.jpms.utils \
+    --module org.mule.boot/org.mule.runtime.module.reboot.MuleContainerBootstrap
 
 umask 022
 for service in ticket-service person-service booking-service stats; do
@@ -120,6 +142,6 @@ for service in ticket-service person-service booking-service stats; do
     install -m 644 "$release/index.php" "$release/.htaccess" "$TLS_CERT" "$public/$service/"
 done
 rm -f "$release/haproxy-stats.php" "$public/haproxy-stats.php"
-mkdir -p "$public/lab3"
-rsync -rp --chmod=D755,F644 "$release/client/" "$public/lab3/"
-echo "lab3: https://se.ifmo.ru/~$DB_USER/lab3/; logs: $logs"
+mkdir -p "$public/lab4"
+rsync -rp --chmod=D755,F644 "$release/client/" "$public/lab4/"
+echo "lab4: https://se.ifmo.ru/~$DB_USER/lab4/; logs: $logs"
