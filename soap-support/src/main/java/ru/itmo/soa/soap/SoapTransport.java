@@ -1,10 +1,8 @@
 package ru.itmo.soa.soap;
 
 import jakarta.annotation.PostConstruct;
-import jakarta.validation.ConstraintViolationException;
 import jakarta.xml.bind.JAXB;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -20,15 +18,12 @@ import ru.itmo.soa.soap.fault.ErrorData;
 
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 
-import static ru.itmo.soa.common.utils.Constants.ERROR_BODY_INVALID;
 import static ru.itmo.soa.soap.utils.Constants.RUSSIAN;
 
 @Component
 @RequiredArgsConstructor
 public class SoapTransport extends AbstractEndpointExceptionResolver {
-    private final MessageSource messages;
     private final ApiExceptionHandler errors;
 
     @PostConstruct
@@ -59,17 +54,7 @@ public class SoapTransport extends AbstractEndpointExceptionResolver {
         var previous = LocaleContextHolder.getLocaleContext();
         LocaleContextHolder.setLocale(RUSSIAN);
         try {
-            if (exception instanceof ApiException api) return errors.handleApi(api);
-            if (exception instanceof ConstraintViolationException invalid) {
-                var violation = invalid.getConstraintViolations().iterator().next();
-                String[] path = violation.getPropertyPath().toString().split("\\.", 3);
-                if (path.length < 3) return errors.handleInvalidParameter(invalid);
-
-                var detail = new ApiError.Detail(path[2], violation.getMessage());
-                return ResponseEntity.unprocessableEntity().body(ApiError.of(
-                        messages.getMessage(ERROR_BODY_INVALID, null, RUSSIAN), List.of(detail)));
-            }
-            return errors.handleOther(exception);
+            return exception instanceof ApiException api ? errors.handleApi(api) : errors.handleOther(exception);
         } finally {
             LocaleContextHolder.setLocaleContext(previous);
         }

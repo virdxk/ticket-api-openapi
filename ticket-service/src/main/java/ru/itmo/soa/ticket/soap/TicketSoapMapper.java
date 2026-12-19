@@ -55,7 +55,8 @@ final class TicketSoapMapper {
     }
 
     static TicketType toTicketType(ru.itmo.soa.ticket.soap.model.TicketType type) {
-        return type == null ? null : TicketType.fromValue(type.value());
+        if (type == null) throw ApiException.badRequest(ERROR_FIELD_UNKNOWN);
+        return TicketType.fromValue(type.value());
     }
 
     private static VenueInput venue(ru.itmo.soa.ticket.soap.model.VenueInput source) {

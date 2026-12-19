@@ -3,14 +3,9 @@ package ru.itmo.soa.ticket.service;
 import lombok.RequiredArgsConstructor;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.validation.annotation.Validated;
 import ru.itmo.soa.common.error.ApiException;
 import ru.itmo.soa.common.query.QueryParameters;
 import ru.itmo.soa.ticket.api.model.Coordinates;
@@ -33,7 +28,6 @@ import java.util.Map;
 import static ru.itmo.soa.common.utils.Constants.ERROR_BODY_EMPTY;
 
 @Service
-@Validated
 @RequiredArgsConstructor
 public class TicketService {
 
@@ -42,7 +36,7 @@ public class TicketService {
     private final QueryParameters queryParameters = new QueryParameters();
 
     @Transactional
-    public Ticket create(@NotNull @Valid TicketCreate body) {
+    public Ticket create(TicketCreate body) {
         TicketEntity e = new TicketEntity();
         e.name = body.getName();
         e.coordinates = coordinates(body.getCoordinates());
@@ -55,8 +49,7 @@ public class TicketService {
     }
 
     @Transactional(readOnly = true)
-    public TicketPage list(@Min(1) Integer page, @Min(1) @Max(100) Integer size,
-                           List<String> sort, List<String> filter) {
+    public TicketPage list(Integer page, Integer size, List<String> sort, List<String> filter) {
         Map<String, Object> parameters = new HashMap<>();
         String where = queryParameters.whereClause(
                 TicketEntity.class,
@@ -99,12 +92,12 @@ public class TicketService {
     }
 
     @Transactional(readOnly = true)
-    public Ticket get(@Min(1) Long id) {
+    public Ticket get(Long id) {
         return toDto(find(id));
     }
 
     @Transactional
-    public Ticket update(@Min(1) Long id, @NotNull @Valid TicketPatch patch) {
+    public Ticket update(Long id, TicketPatch patch) {
         if (patch.getName() == null && patch.getCoordinates() == null && patch.getComment() == null
                 && !patch.getPrice().isPresent() && !patch.getType().isPresent() && !patch.getVenue().isPresent()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ERROR_BODY_EMPTY);
@@ -120,12 +113,12 @@ public class TicketService {
     }
 
     @Transactional
-    public void delete(@Min(1) Long id) {
+    public void delete(Long id) {
         repository.delete(find(id));
     }
 
     @Transactional
-    public void deleteAnyByType(@NotNull TicketType type) {
+    public void deleteAnyByType(TicketType type) {
         repository.delete(repository.findFirstByType(type)
                 .orElseThrow(() -> ApiException.notFound(Constants.TICKET_NOT_FOUND_BY_TYPE, type)));
     }
