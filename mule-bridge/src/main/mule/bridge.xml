@@ -28,7 +28,7 @@
             </http:error-response>
         </http:listener>
         <set-variable variableName="rest" value="#[attributes]"/>
-        <set-variable variableName="route" value="#[import route from Bridge&#10;--- route(vars.rest, payload)]"/>
+        <set-variable variableName="route" value="#[import route from Bridge&#10;output application/java&#10;--- route(vars.rest, payload)]"/>
         <choice>
             <when expression="#[vars.route.operation != null]">
                 <set-payload value="#[import soapRequest from Bridge&#10;output application/xml writeNilOnNull=true&#10;--- soapRequest(vars.route, vars.rest)]"
@@ -40,14 +40,14 @@
                         <http:success-status-code-validator values="200,500"/>
                     </http:response-validator>
                 </http:request>
-                <set-variable variableName="result" value="#[import restResponse from Bridge&#10;--- restResponse(vars.route, vars.rest, payload)]"/>
+                <set-variable variableName="result" value="#[import restResponse from Bridge&#10;output application/java&#10;--- restResponse(vars.route, vars.rest, payload)]"/>
             </when>
             <otherwise>
                 <set-variable variableName="result"
                               value='#[{status: vars.route.status, body: {message: "Некорректный запрос", time: now(), details: []}}]'/>
             </otherwise>
         </choice>
-        <set-payload value="#[if (vars.result.status == 204) null else write(vars.result.body, 'application/json')]"
+        <set-payload value="#[output application/json --- vars.result.body]"
                      mimeType="application/json"/>
     </flow>
 </mule>
