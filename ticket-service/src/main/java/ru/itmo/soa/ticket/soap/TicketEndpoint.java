@@ -5,16 +5,12 @@ import org.springframework.ws.server.endpoint.annotation.Endpoint;
 import org.springframework.ws.server.endpoint.annotation.PayloadRoot;
 import org.springframework.ws.server.endpoint.annotation.RequestPayload;
 import org.springframework.ws.server.endpoint.annotation.ResponsePayload;
-import org.w3c.dom.Element;
-import ru.itmo.soa.common.error.ApiException;
-import ru.itmo.soa.soap.SoapTransport;
-import ru.itmo.soa.ticket.api.model.TicketCreate;
-import ru.itmo.soa.ticket.api.model.TicketPatch;
-import ru.itmo.soa.ticket.api.model.TicketType;
 import ru.itmo.soa.ticket.service.TicketService;
+import ru.itmo.soa.ticket.soap.model.*;
+import ru.itmo.soa.soap.SoapTransport;
 
-import static ru.itmo.soa.common.utils.Constants.ERROR_PARAM_VALUE;
 import static ru.itmo.soa.ticket.utils.Constants.SOAP_NAMESPACE;
+import static ru.itmo.soa.ticket.soap.TicketSoapMapper.*;
 
 @Endpoint
 @RequiredArgsConstructor
@@ -24,48 +20,59 @@ public class TicketEndpoint {
 
     @PayloadRoot(namespace = SOAP_NAMESPACE, localPart = "CreateRequest")
     @ResponsePayload
-    public Element create(@RequestPayload Element request) {
-        return soap.reply(request, service.create(soap.body(request, TicketCreate.class)));
+    public CreateResponse create(@RequestPayload CreateRequest request) {
+        var create = toCreate(request.getBody());
+        var response = new CreateResponse();
+        response.setData(toResource(service.create(soap.validate(create))));
+        return response;
     }
 
     @PayloadRoot(namespace = SOAP_NAMESPACE, localPart = "ListRequest")
     @ResponsePayload
-    public Element list(@RequestPayload Element request) {
-        return soap.reply(request, service.list(SoapTransport.page(request), SoapTransport.size(request),
-                SoapTransport.values(request, "sort"), SoapTransport.values(request, "filter")));
+    public ListResponse list(@RequestPayload ListRequest request) {
+        var result = service.list(SoapTransport.page(request.getPage()), SoapTransport.size(request.getSize()),
+                request.getSort(), request.getFilter());
+        var page = new Page();
+        page.setItems(new PageItems());
+        result.getItems().forEach(item -> page.getItems().getItem().add(toResource(item)));
+        page.setPage(result.getPage());
+        page.setSize(result.getSize());
+        page.setTotalElements(result.getTotalElements());
+        page.setTotalPages(result.getTotalPages());
+        var response = new ListResponse();
+        response.setData(page);
+        return response;
     }
 
     @PayloadRoot(namespace = SOAP_NAMESPACE, localPart = "GetRequest")
     @ResponsePayload
-    public Element get(@RequestPayload Element request) {
-        return soap.reply(request, service.get(SoapTransport.id(request, "ticketId")));
+    public GetResponse get(@RequestPayload GetRequest request) {
+        var response = new GetResponse();
+        response.setData(toResource(service.get(SoapTransport.id(request.getTicketId(), "ticketId"))));
+        return response;
     }
 
     @PayloadRoot(namespace = SOAP_NAMESPACE, localPart = "UpdateRequest")
     @ResponsePayload
-    public Element update(@RequestPayload Element request) {
-        return soap.reply(request, service.update(SoapTransport.id(request, "ticketId"),
-                soap.body(request, TicketPatch.class)));
+    public UpdateResponse update(@RequestPayload UpdateRequest request) {
+        long id = SoapTransport.id(request.getTicketId(), "ticketId");
+        var patch = toPatch(request.getBody());
+        var response = new UpdateResponse();
+        response.setData(toResource(service.update(id, soap.validate(patch))));
+        return response;
     }
 
     @PayloadRoot(namespace = SOAP_NAMESPACE, localPart = "DeleteRequest")
     @ResponsePayload
-    public Element delete(@RequestPayload Element request) {
-        service.delete(SoapTransport.id(request, "ticketId"));
-        return soap.reply(request, null);
+    public DeleteResponse delete(@RequestPayload DeleteRequest request) {
+        service.delete(SoapTransport.id(request.getTicketId(), "ticketId"));
+        return new DeleteResponse();
     }
 
     @PayloadRoot(namespace = SOAP_NAMESPACE, localPart = "DeleteByTypeRequest")
     @ResponsePayload
-    public Element deleteByType(@RequestPayload Element request) {
-        String value = SoapTransport.text(request, "type");
-        TicketType type;
-        try {
-            type = TicketType.fromValue(value);
-        } catch (IllegalArgumentException e) {
-            throw ApiException.badRequest(ERROR_PARAM_VALUE, "type", value);
-        }
-        service.deleteAnyByType(type);
-        return soap.reply(request, null);
+    public DeleteByTypeResponse deleteByType(@RequestPayload DeleteByTypeRequest request) {
+        service.deleteAnyByType(toTicketType(request.getType()));
+        return new DeleteByTypeResponse();
     }
 }

@@ -28,10 +28,10 @@
             </http:error-response>
         </http:listener>
         <set-variable variableName="rest" value="#[attributes]"/>
-        <set-variable variableName="route" value="#[import route from Bridge&#10;--- route(vars.rest)]"/>
+        <set-variable variableName="route" value="#[import route from Bridge&#10;--- route(vars.rest, payload)]"/>
         <choice>
             <when expression="#[vars.route.operation != null]">
-                <set-payload value="#[import soapRequest from Bridge&#10;output application/xml&#10;--- soapRequest(vars.route, vars.rest, payload)]"
+                <set-payload value="#[import soapRequest from Bridge&#10;output application/xml writeNilOnNull=true&#10;--- soapRequest(vars.route, vars.rest)]"
                              mimeType="text/xml"/>
                 <http:request config-ref="gateway" method="POST" path="#['/soap/' ++ vars.route.service ++ '/services']"
                               outputMimeType="application/octet-stream">

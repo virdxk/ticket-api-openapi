@@ -20,4 +20,15 @@
             <artifactId>wsdl4j</artifactId>
         </dependency>
     </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>jaxb2-maven-plugin</artifactId>
+                <configuration>
+                    <packageName>ru.itmo.soa.soap.fault</packageName>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

@@ -1,8 +1,15 @@
 %dw 2.0
-import toBase64 from dw::core::Binaries
+import try from dw::Runtime
+import every from dw::core::Arrays
 ns soap http://schemas.xmlsoap.org/soap/envelope/
 
-fun route(request: Any) = do {
+fun canWriteBody(body: Object): Boolean =
+    entriesOf(body) every ((field) ->
+        ((field.key as String) matches /^[a-zA-Z][a-zA-Z0-9]*$/)
+        and !(field.value is Array)
+        and (!(field.value is Object) or canWriteBody(field.value)))
+
+fun route(request: Any, payload: Any) = do {
     var parts = request.requestPath splitBy "/"
     var service = parts[1] default ""
     var resource = parts[2] default ""
@@ -16,17 +23,21 @@ fun route(request: Any) = do {
                      else if (ticket and count == 6 and id == "actions" and parts[4] == "by-type" and parts[5] != "")
                           { DELETE: "DeleteByType" }
                      else {}
+    var operation = if (ticket or person) operations[method] else null
+    var needsBody = operation == "Create" or operation == "Update"
+    var body = if (needsBody) try(() -> read(payload, "application/json")).result else null
     ---
     {
         service: if (ticket) "ticket" else "person",
-        operation: if (ticket or person) operations[method] else null,
+        operation: if (needsBody and (!(body is Object) or !canWriteBody(body))) null else operation,
+        body: body,
         status: if ((ticket or person) and !isEmpty(operations)) 400 else 404,
         id: id,
         ticketType: parts[5] default ""
     }
 }
 
-fun soapRequest(route: Any, request: Any, payload: Any) = do {
+fun soapRequest(route: Any, request: Any) = do {
     var operation = route.operation
     var serviceNamespace = {uri: "urn:soa:lab4:" ++ route.service, prefix: "svc"} as Namespace
     var query = request.queryParams
@@ -43,9 +54,7 @@ fun soapRequest(route: Any, request: Any, payload: Any) = do {
         } else do {
             var id = if (route.service == "ticket") {svc#ticketId: route.id}
                      else {svc#personId: route.id}
-            var body = if (operation == "Create" or operation == "Update")
-                           {svc#restBody: toBase64((payload default "") as Binary)}
-                       else {}
+            var body = {svc#body @(xmlns: svc.uri): route.body}
             ---
             if (operation == "Create") {svc#CreateRequest: body}
             else if (operation == "Update") {svc#UpdateRequest: id ++ body}
@@ -72,7 +81,7 @@ fun restResponse(route: Any, request: Any, payload: Any) = do {
     var message = read(payload as String, "application/xml", {nullValueOn: "none"})
     var body = message.soap#Envelope.soap#Body
     var fault = body.soap#Fault
-    var data = ((body pluck ((value, key, index) -> value))[0]).data
+    var data = if (body[0] is Object) body[0].data else null
     ---
     if (fault != null)
         {status: fault.detail.error.status as Number, body: decode(fault.detail.error.data)}

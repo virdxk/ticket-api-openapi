@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:soa:lab4:fault"
+           targetNamespace="urn:soa:lab4:fault" elementFormDefault="qualified">
+  <xs:element name="error"><xs:complexType><xs:sequence>
+    <xs:element name="status" type="xs:int"/>
+    <xs:element name="data" type="tns:ErrorData"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:complexType name="ErrorData"><xs:sequence>
+    <xs:element name="message" type="xs:string"/>
+    <xs:element name="time" type="xs:dateTime"/>
+    <xs:element name="details"><xs:complexType><xs:sequence>
+      <xs:element name="item" type="tns:Detail" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence></xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+  <xs:complexType name="Detail"><xs:sequence>
+    <xs:element name="field" type="xs:string"/>
+    <xs:element name="message" type="xs:string"/>
+  </xs:sequence></xs:complexType>
+</xs:schema>

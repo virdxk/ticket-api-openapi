@@ -28,10 +28,7 @@
     <xs:element name="totalPages" type="xs:int"/>
   </xs:all></xs:complexType>
   <xs:element name="CreateRequest"><xs:complexType><xs:sequence>
-    <xs:choice>
-      <xs:element name="body" type="tns:CreateBody"/>
-      <xs:element name="restBody" type="xs:base64Binary"/>
-    </xs:choice>
+    <xs:element name="body" type="tns:CreateBody"/>
   </xs:sequence></xs:complexType></xs:element>
   <xs:element name="CreateResponse"><xs:complexType><xs:sequence>
     <xs:element name="data" type="tns:Resource"/>
@@ -53,10 +50,7 @@
   </xs:sequence></xs:complexType></xs:element>
   <xs:element name="UpdateRequest"><xs:complexType><xs:sequence>
     <xs:element name="personId" type="xs:long"/>
-    <xs:choice>
-      <xs:element name="body" type="tns:UpdateBody"/>
-      <xs:element name="restBody" type="xs:base64Binary"/>
-    </xs:choice>
+    <xs:element name="body" type="tns:UpdateBody"/>
   </xs:sequence></xs:complexType></xs:element>
   <xs:element name="UpdateResponse"><xs:complexType><xs:sequence>
     <xs:element name="data" type="tns:Resource"/>
