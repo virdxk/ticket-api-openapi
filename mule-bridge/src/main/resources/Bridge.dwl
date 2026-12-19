@@ -9,87 +9,70 @@ fun xmlFields(body: Object): Object =
     })
 
 fun route(request: Any, payload: Any) = do {
-    var parts = request.requestPath splitBy "/"
-    var service = parts[1] default ""
-    var resource = parts[2] default ""
-    var ticket = service == "ticket-service" and resource == "tickets"
-    var person = service == "person-service" and resource == "persons"
-    var method = request.method
-    var id = parts[3] default ""
-    var count = sizeOf(parts)
-    var operations = if (count == 3) { GET: "List", POST: "Create" }
-                     else if (count == 4 and id != "") { GET: "Get", PATCH: "Update", DELETE: "Delete" }
-                     else if (ticket and count == 6 and id == "actions" and parts[4] == "by-type" and parts[5] != "")
-                          { DELETE: "DeleteByType" }
-                     else {}
-    var operation = if (ticket or person) operations[method] else null
-    var needsBody = operation == "Create" or operation == "Update"
+    var path = request.requestPath splitBy "/"
+    var service = if (path[1 to 2] == ["ticket-service", "tickets"]) "ticket"
+                  else if (path[1 to 2] == ["person-service", "persons"]) "person"
+                  else null
+    var methods = sizeOf(path) match {
+        case 3 -> { GET: "List", POST: "Create" }
+        case 4 -> { GET: "Get", PATCH: "Update", DELETE: "Delete" }
+        case count if (count == 6 and service == "ticket" and path[3 to 4] == ["actions", "by-type"]) ->
+            { DELETE: "DeleteByType" }
+        else -> {}
+    }
+    var operation = methods[request.method]
+    var needsBody = ["Create", "Update"] contains operation
     var body = if (needsBody) try(() -> read(payload, "application/json")).result else null
     ---
-    {
-        service: if (ticket) "ticket" else "person",
-        operation: if (needsBody and !(body is Object)) null else operation,
-        body: if (body is Object) xmlFields(body) else null,
-        status: if ((ticket or person) and !isEmpty(operations)) 400 else 404,
-        id: id,
-        ticketType: parts[5] default ""
-    }
+    if (service == null or isEmpty(methods)) {status: 404}
+    else if (operation == null or (needsBody and !(body is Object))) {status: 400}
+    else {service: service, operation: operation, id: path[3], ticketType: path[5], body: body}
 }
 
 fun soapRequest(route: Any, request: Any) = do {
-    var operation = route.operation
-    var serviceNamespace = {uri: "urn:soa:lab4:" ++ route.service, prefix: "svc"} as Namespace
     var query = request.queryParams
-    fun call(svc: Namespace) =
-        if (operation == "List") {
-            svc#ListRequest: {
-                (svc#page: query.page) if (query.page != null),
-                (svc#size: query.size) if (query.size != null),
-                ((query.*sort default []) map ((value) -> {svc#sort: value})),
-                ((query.*filter default []) map ((value) -> {svc#filter: value}))
-            }
-        } else if (operation == "DeleteByType") {
-            svc#DeleteByTypeRequest: {svc#'type': route.ticketType}
-        } else do {
-            var id = if (route.service == "ticket") {svc#ticketId: route.id}
-                     else {svc#personId: route.id}
-            var body = {svc#body @(xmlns: svc.uri): route.body}
-            ---
-            if (operation == "Create") {svc#CreateRequest: body}
-            else if (operation == "Update") {svc#UpdateRequest: id ++ body}
-            else if (operation == "Delete") {svc#DeleteRequest: id}
-            else {svc#GetRequest: id}
+    var fields = route.operation match {
+        case "List" -> {
+            (page: query.page) if (query.page?),
+            (size: query.size) if (query.size?),
+            (sort: query.*sort) if (query.sort?),
+            (filter: query.*filter) if (query.filter?)
         }
+        case "DeleteByType" -> {'type': route.ticketType}
+        else -> {
+            ("$(route.service)Id": route.id) if (route.id != null),
+            (body: xmlFields(route.body)) if (route.body != null)
+        }
+    }
     ---
-    {soap#Envelope: {soap#Body: call(serviceNamespace)}}
+    {soap#Envelope: {soap#Body: {
+        "$(route.operation)Request" @(xmlns: "urn:soa:lab4:$(route.service)"): fields
+    }}}
 }
 
 var numeric = ["id", "x", "y", "price", "capacity", "page", "size", "totalElements", "totalPages"]
-fun decode(node: Any) =
-    if (node is Object)
-        node mapObject ((value, key) -> {
-            (key as String):
-                if (["items", "details"] contains (key as String))
-                    if (value is Object) (value.*item default []) map ((item) -> decode(item)) else []
-                else if (value != null and (numeric contains (key as String))) value as Number
-                else decode(value)
-        })
-    else node
+
+fun decode(node: Object) = node mapObject ((value, key) -> {
+    (key): if (["items", "details"] contains (key as String))
+               if (value is Object) value.*item map ((item) -> decode(item)) else []
+           else if (value is Object) decode(value)
+           else if (value != null and (numeric contains (key as String))) value as Number
+           else value
+})
 
 fun restResponse(route: Any, request: Any, payload: Any) = do {
-    var message = read(payload as String, "application/xml", {nullValueOn: "none"})
+    var message = read(payload, "application/xml", {nullValueOn: "none"})
     var body = message.soap#Envelope.soap#Body
-    var fault = body.soap#Fault
-    var data = if (body[0] is Object) body[0].data else null
+    var result = body[0]
     ---
-    if (fault != null)
-        {status: fault.detail.error.status as Number, body: decode(fault.detail.error.data)}
-    else if (route.operation == "Delete" or route.operation == "DeleteByType")
+    if (body.soap#Fault?)
+        {status: result.detail.error.status as Number, body: decode(result.detail.error.data)}
+    else if (request.method == "DELETE")
         {status: 204}
     else if (route.operation == "Create")
-        {status: 201, body: decode(data), headers: {
-            Location: "https://127.0.0.1:41393" ++ request.requestPath ++ "/" ++ (data.id as String)
+        {status: 201, body: decode(result.data), headers: {
+            Location: "https://127.0.0.1:41393" ++ request.requestPath ++ "/" ++ result.data.id
         }}
     else
-        {status: 200, body: decode(data)}
+        {status: 200, body: decode(result.data)}
 }
