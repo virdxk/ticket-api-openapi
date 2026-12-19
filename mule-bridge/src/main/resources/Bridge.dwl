@@ -1,13 +1,12 @@
 %dw 2.0
 import try from dw::Runtime
-import every from dw::core::Arrays
 ns soap http://schemas.xmlsoap.org/soap/envelope/
 
-fun canWriteBody(body: Object): Boolean =
-    entriesOf(body) every ((field) ->
-        ((field.key as String) matches /^[a-zA-Z][a-zA-Z0-9]*$/)
-        and !(field.value is Array)
-        and (!(field.value is Object) or canWriteBody(field.value)))
+fun xmlFields(body: Object): Object =
+    body mapObject ((value, key) -> {
+        ((key): if (value is Object) xmlFields(value) else value)
+            if (((key as String) matches /^[a-zA-Z][a-zA-Z0-9]*$/) and !(value is Array))
+    })
 
 fun route(request: Any, payload: Any) = do {
     var parts = request.requestPath splitBy "/"
@@ -29,8 +28,8 @@ fun route(request: Any, payload: Any) = do {
     ---
     {
         service: if (ticket) "ticket" else "person",
-        operation: if (needsBody and (!(body is Object) or !canWriteBody(body))) null else operation,
-        body: body,
+        operation: if (needsBody and !(body is Object)) null else operation,
+        body: if (body is Object) xmlFields(body) else null,
         status: if ((ticket or person) and !isEmpty(operations)) 400 else 404,
         id: id,
         ticketType: parts[5] default ""

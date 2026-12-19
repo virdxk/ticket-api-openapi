@@ -75,6 +75,9 @@
                 <artifactId>jaxb2-maven-plugin</artifactId>
                 <configuration>
                     <packageName>ru.itmo.soa.ticket.soap.model</packageName>
+                    <xjbSources combine.children="append">
+                        <xjbSource>src/main/xjb</xjbSource>
+                    </xjbSources>
                 </configuration>
             </plugin>
             <plugin>

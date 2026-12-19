@@ -3,9 +3,14 @@ package ru.itmo.soa.person.service;
 import lombok.RequiredArgsConstructor;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 import ru.itmo.soa.common.error.ApiException;
 import ru.itmo.soa.common.query.QueryParameters;
 import ru.itmo.soa.person.api.model.Person;
@@ -23,6 +28,7 @@ import java.util.Map;
 import static ru.itmo.soa.common.utils.Constants.ERROR_BODY_EMPTY;
 
 @Service
+@Validated
 @RequiredArgsConstructor
 public class PersonService {
 
@@ -31,7 +37,7 @@ public class PersonService {
     private final QueryParameters queryParameters = new QueryParameters();
 
     @Transactional
-    public Person create(PersonCreate body) {
+    public Person create(@NotNull @Valid PersonCreate body) {
         checkBirthday(body.getBirthday());
         PersonEntity e = new PersonEntity();
         e.firstName = body.getFirstName();
@@ -41,7 +47,8 @@ public class PersonService {
     }
 
     @Transactional(readOnly = true)
-    public PersonPage list(Integer page, Integer size, List<String> sort, List<String> filter) {
+    public PersonPage list(@Min(1) Integer page, @Min(1) @Max(100) Integer size,
+                           List<String> sort, List<String> filter) {
         Map<String, Object> parameters = new HashMap<>();
         String where = queryParameters.whereClause(
                 PersonEntity.class,
@@ -82,12 +89,12 @@ public class PersonService {
     }
 
     @Transactional(readOnly = true)
-    public Person get(Long id) {
+    public Person get(@Min(1) Long id) {
         return toDto(find(id));
     }
 
     @Transactional
-    public Person update(Long id, PersonPatch patch) {
+    public Person update(@Min(1) Long id, @NotNull @Valid PersonPatch patch) {
         if (patch.getFirstName() == null && patch.getLastName() == null && patch.getBirthday() == null) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ERROR_BODY_EMPTY);
         }
@@ -100,7 +107,7 @@ public class PersonService {
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void delete(@Min(1) Long id) {
         repository.delete(find(id));
     }
 

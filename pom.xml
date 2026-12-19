@@ -105,6 +105,9 @@
                         <sources>
                             <source>src/main/resources/soap</source>
                         </sources>
+                        <xjbSources>
+                            <xjbSource>${project.basedir}/../soap-support/src/main/xjb</xjbSource>
+                        </xjbSources>
                     </configuration>
                 </plugin>
                 <plugin>

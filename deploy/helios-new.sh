@@ -2,19 +2,19 @@
 set -e
 umask 077
 
-release=$(cd "$(dirname "$0")" && pwd)
-run=$release/run
-logs=$release/logs
-tls=$release/tls
+dist=$HOME/soa/lab4
+run=$dist/run
+logs=$dist/logs
+tls=$dist/tls
 public=$HOME/public_html
 java11=${LAB3_JAVA11:-/usr/local/openjdk11/bin/java}
 java_app=${LAB3_JAVA:-/usr/local/openjdk21/bin/java}
 java_mule=${LAB4_MULE_JAVA:-/usr/local/openjdk17/bin/java}
-mule_home=${LAB4_MULE_HOME:-$release/mule-standalone-4.9.0}
+mule_home=${LAB4_MULE_HOME:-$dist/mule-standalone-4.9.0}
 haproxy=${LAB3_HAPROXY:-/usr/local/sbin/haproxy}
 consul=${LAB3_CONSUL:-consul}
 keytool=${java11%/*}/keytool
-mkdir -p "$run" "$logs" "$tls" "$release/consul"
+mkdir -p "$run" "$logs" "$tls" "$dist/consul"
 
 export DB_URL=jdbc:postgresql://pg:5432/studs
 DB_USER=$(id -un)
@@ -64,9 +64,9 @@ if [ ! -f "$tls/truststore.p12" ]; then
 fi
 
 if [ ! -d "$mule_home/lib/boot" ]; then
-    sh "$release/install-mule.sh" "$mule_home"
+    sh "$dist/install-mule.sh" "$mule_home"
 fi
-install -m 600 "$release/mule-bridge-1.0.0-mule-application.jar" "$mule_home/apps/"
+install -m 600 "$dist/mule-bridge-1.0.0-mule-application.jar" "$mule_home/apps/"
 
 start() {
     name=$1
@@ -94,16 +94,16 @@ start_eureka_client() {
     instance=$2
     https_port=$3
     shift 3
-    start_https "$instance" "$java_app" "$https_port" -jar "$release/$service-service-boot.war" \
+    start_https "$instance" "$java_app" "$https_port" -jar "$dist/$service-service-boot.war" \
         --eureka.instance.ip-address=127.0.0.1 "--eureka.instance.secure-port=$https_port" \
         --eureka.instance.secure-port-enabled=true --eureka.instance.non-secure-port-enabled=false "$@"
 }
 
-cloud=$release/cloud-infra.jar
+cloud=$dist/cloud-infra.jar
 start_java config "$java11" 41395 -jar "$cloud" --spring.profiles.active=config
 start_java discovery "$java11" 41396 -jar "$cloud" --spring.profiles.active=discovery
 start consul "$consul" agent -server -bootstrap-expect=1 -bind=127.0.0.1 -client=127.0.0.1 \
-    "-data-dir=$release/consul" "-http-port=$CONSUL_HTTP_PORT" "-dns-port=$CONSUL_DNS_PORT" \
+    "-data-dir=$dist/consul" "-http-port=$CONSUL_HTTP_PORT" "-dns-port=$CONSUL_DNS_PORT" \
     "-server-port=${LAB3_CONSUL_RPC_PORT:-41402}" "-serf-lan-port=${LAB3_CONSUL_LAN_PORT:-41403}" \
     -serf-wan-port=-1 -grpc-port=-1 '-hcl=ports { grpc_tls = -1 }'
 sleep 15
@@ -112,11 +112,11 @@ start_eureka_client ticket ticket 41390
 start_eureka_client ticket ticket-b 0 --eureka.instance.instance-id=ticket-b
 start_eureka_client person person 41391
 start_eureka_client person person-b 0 --eureka.instance.instance-id=person-b
-start_https booking-a "$java_app" 41392 -jar "$release/booking-service-boot.war" \
+start_https booking-a "$java_app" 41392 -jar "$dist/booking-service-boot.war" \
     --server.tomcat.max-keep-alive-requests=1
-start_https booking-b "$java_app" 41397 -jar "$release/booking-service-boot.war" \
+start_https booking-b "$java_app" 41397 -jar "$dist/booking-service-boot.war" \
     --server.tomcat.max-keep-alive-requests=1
-start haproxy "$haproxy" -db -f "$release/haproxy.cfg"
+start haproxy "$haproxy" -db -f "$dist/haproxy.cfg"
 start_https gateway "$java11" 41393 "-Djavax.net.ssl.trustStore=$tls/truststore.p12" \
     -Djavax.net.ssl.trustStoreType=PKCS12 "-Djavax.net.ssl.trustStorePassword=$TLS_STORE_PASSWORD" \
     -jar "$cloud" --spring.profiles.active=gateway \
@@ -135,9 +135,9 @@ start mule "$java_mule" -Xms64m -Xmx384m -XX:ActiveProcessorCount=2 "-Dmule.home
 umask 022
 for service in ticket-service person-service booking-service stats; do
     mkdir -p "$public/$service"
-    install -m 644 "$release/index.php" "$release/.htaccess" "$TLS_CERT" "$public/$service/"
+    install -m 644 "$dist/index.php" "$dist/.htaccess" "$TLS_CERT" "$public/$service/"
 done
-rm -f "$release/haproxy-stats.php" "$public/haproxy-stats.php"
+rm -f "$dist/haproxy-stats.php" "$public/haproxy-stats.php"
 mkdir -p "$public/lab4"
-rsync -rp --chmod=D755,F644 "$release/client/" "$public/lab4/"
+rsync -rp --chmod=D755,F644 "$dist/client/" "$public/lab4/"
 echo "lab4: https://se.ifmo.ru/~$DB_USER/lab4/; logs: $logs"
