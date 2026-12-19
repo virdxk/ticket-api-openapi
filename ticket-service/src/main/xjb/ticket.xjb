@@ -1,0 +1,11 @@
+<jaxb:bindings xmlns:jaxb="https://jakarta.ee/xml/ns/jaxb"
+               xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.0"
+               schemaLocation="../resources/soap/ticket.xsd">
+    <jaxb:bindings node="//xs:complexType[@name='CreateBody' or @name='UpdateBody']/xs:all/xs:element[@name='price' or @name='type']" multiple="true">
+        <jaxb:property>
+            <jaxb:baseType>
+                <jaxb:javaType name="java.lang.String"/>
+            </jaxb:baseType>
+        </jaxb:property>
+    </jaxb:bindings>
+</jaxb:bindings>

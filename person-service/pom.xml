@@ -27,6 +27,11 @@
             <artifactId>common</artifactId>
         </dependency>
         <dependency>
+            <groupId>ru.itmo.soa</groupId>
+            <artifactId>soap-support</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
@@ -64,6 +69,13 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>jaxb2-maven-plugin</artifactId>
+                <configuration>
+                    <packageName>ru.itmo.soa.person.soap.model</packageName>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.openapitools</groupId>

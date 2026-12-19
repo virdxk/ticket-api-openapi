@@ -46,10 +46,12 @@ zuul:
   routes:
     ticket-service:
       path: /ticket-service/**
-      serviceId: ticket-service
+      url: ${MULE_URL}
+      stripPrefix: false
     person-service:
       path: /person-service/**
-      serviceId: person-service
+      url: ${MULE_URL}
+      stripPrefix: false
     booking-service:
       path: /booking-service/**
       url: ${BOOKING_URL}
@@ -57,3 +59,9 @@ zuul:
       path: /stats/**
       url: http://127.0.0.1:41398
       stripPrefix: false
+    ticket-soap:
+      path: /soap/ticket/**
+      serviceId: ticket-service
+    person-soap:
+      path: /soap/person/**
+      serviceId: person-service
