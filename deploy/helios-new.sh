@@ -117,14 +117,10 @@ start_https booking-a "$java_app" 41392 -jar "$release/booking-service-boot.war"
 start_https booking-b "$java_app" 41397 -jar "$release/booking-service-boot.war" \
     --server.tomcat.max-keep-alive-requests=1
 start haproxy "$haproxy" -db -f "$release/haproxy.cfg"
-start_gateway() {
-    start_https "$1" "$java11" "$2" "-Djavax.net.ssl.trustStore=$tls/truststore.p12" \
-        -Djavax.net.ssl.trustStoreType=PKCS12 "-Djavax.net.ssl.trustStorePassword=$TLS_STORE_PASSWORD" \
-        -jar "$cloud" "--spring.profiles.active=$1" \
-        --management.endpoints.web.exposure.include=health,info,loggers
-}
-start_gateway gateway 41393
-start_gateway soap-gateway 41405
+start_https gateway "$java11" 41393 "-Djavax.net.ssl.trustStore=$tls/truststore.p12" \
+    -Djavax.net.ssl.trustStoreType=PKCS12 "-Djavax.net.ssl.trustStorePassword=$TLS_STORE_PASSWORD" \
+    -jar "$cloud" --spring.profiles.active=gateway \
+    --management.endpoints.web.exposure.include=health,info,loggers
 
 start mule "$java_mule" -Xms64m -Xmx384m -XX:ActiveProcessorCount=2 "-Dmule.home=$mule_home" "-Dmule.base=$mule_home" \
     -Dmule.bootstrap.container.wrapper.class=org.mule.runtime.module.boot.internal.MuleContainerBasicWrapper \

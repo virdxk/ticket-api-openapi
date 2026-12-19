@@ -28,7 +28,7 @@ public class CloudInfraApplication {
     }
 
     @Configuration
-    @Profile({"gateway", "soap-gateway"})
+    @Profile("gateway")
     @EnableZuulProxy
     static class Gateway {
     }

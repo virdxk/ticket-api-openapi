@@ -11,7 +11,7 @@
         <http:listener-connection host="127.0.0.1" port="${lab4.mule.port}"/>
     </http:listener-config>
     <http:request-config name="gateway">
-        <http:request-connection host="127.0.0.1" port="41405" protocol="HTTPS">
+        <http:request-connection host="127.0.0.1" port="41393" protocol="HTTPS">
             <tls:context>
                 <tls:trust-store path="${lab4.truststore}" password="${lab4.tls.password}" type="pkcs12"/>
             </tls:context>
